@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cosmere Combat Tracker</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script>
+// Firebase init runs immediately when SDKs are available
+// Uses defer pattern: _initFirebaseDB is defined in the main script below
+window.addEventListener('load', function(){
+  try {
+    firebase.initializeApp({
+      apiKey:'AIzaSyA-SxkhrXW_p4aHqgkv5Ta_KUp9LiKgTdY',
+      authDomain:'cosmere-tracker.firebaseapp.com',
+      databaseURL:'https://cosmere-tracker-default-rtdb.firebaseio.com',
+      projectId:'cosmere-tracker',
+      storageBucket:'cosmere-tracker.firebasestorage.app',
+      messagingSenderId:'830991845873',
+      appId:'1:830991845873:web:d19198cbfbeb742c465c50'
+    });
+    var db = firebase.database();
+    if(typeof window._initFirebaseDB === 'function'){
+      window._initFirebaseDB(db);
+      window._flushFbQueue && window._flushFbQueue();
+    }
+  } catch(e){ console.warn('Firebase init error:', e); }
+});
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --bg:#0e0c0a;--bg2:#141210;--bg3:#1b1714;--bg4:#231e19;
+  --border:rgba(180,150,90,.16);--border2:rgba(180,150,90,.32);
+  --gold:#c8a96e;--gold2:#e8c98e;--gold-dim:rgba(200,169,110,.13);
+  --text:#e8dcc8;--text2:#a09070;--text3:#6a5a40;
+  --red:#c84040;--red2:#e05050;--red-dim:rgba(200,64,64,.14);
+  --blue:#4a8ac8;--blue2:#6aaae8;--blue-dim:rgba(74,138,200,.14);
+  --purple:#8a6acc;--purple2:#aa8aec;--purple-dim:rgba(138,106,204,.14);
+  --green:#4a9a60;--green-dim:rgba(74,154,96,.14);
+  --amber:#c87830;--amber2:#e89840;--amber-dim:rgba(200,120,48,.14);
+  --r:6px;--rl:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Crimson Pro',Georgia,serif;font-size:15px;min-height:100vh;line-height:1.5;}
+.app{max-width:1140px;margin:0 auto;padding:1.25rem 1rem 3rem;}
+
+/* topbar */
+.topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:.5px solid var(--border2);padding-bottom:.9rem;margin-bottom:1.1rem;}
+.app-title{font-family:'Cinzel',serif;font-size:16px;font-weight:500;color:var(--gold);letter-spacing:.12em;text-transform:uppercase;}
+.app-title small{display:block;font-family:'Crimson Pro',serif;font-size:11px;color:var(--text3);letter-spacing:.06em;margin-top:1px;text-transform:none;}
+.round-block{display:flex;align-items:center;gap:6px;}
+.round-label{font-size:11px;letter-spacing:.1em;color:var(--text3);text-transform:uppercase;}
+.round-num{font-family:'Cinzel',serif;font-size:22px;color:var(--gold);min-width:30px;text-align:center;}
+
+/* tabs */
+.tabs{display:flex;gap:2px;margin-bottom:1.1rem;border-bottom:.5px solid var(--border);}
+.tab{font-family:'Cinzel',serif;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:7px 16px;cursor:pointer;border:none;background:transparent;color:var(--text3);border-bottom:2px solid transparent;transition:all .15s;margin-bottom:-.5px;}
+.tab:hover{color:var(--text2);}
+.tab.active{color:var(--gold);border-bottom-color:var(--gold);}
+
+/* buttons */
+.btn{font-family:'Cinzel',serif;font-size:11px;letter-spacing:.08em;padding:6px 14px;border-radius:var(--r);cursor:pointer;transition:all .15s;text-transform:uppercase;border:.5px solid var(--border2);background:transparent;color:var(--gold2);}
+.btn:hover{background:var(--gold-dim);border-color:var(--gold);}
+.btn.sm{padding:4px 10px;font-size:10px;}
+.btn.danger{color:var(--red2);border-color:rgba(200,64,64,.28);}
+.btn.danger:hover{background:var(--red-dim);border-color:var(--red2);}
+.btn.ghost{color:var(--text2);border-color:var(--border);font-family:'Crimson Pro',serif;font-size:13px;text-transform:none;letter-spacing:0;padding:5px 12px;}
+.btn.ghost:hover{color:var(--text);border-color:var(--border2);background:rgba(255,255,255,.03);}
+.btn.accent{background:var(--gold-dim);border-color:var(--gold);color:var(--gold2);}
+.btn.accent:hover{background:rgba(200,169,110,.22);}
+.icon-btn{background:transparent;border:.5px solid var(--border);color:var(--text2);border-radius:var(--r);padding:3px 9px;cursor:pointer;font-size:14px;transition:border-color .15s,color .15s;}
+.icon-btn:hover{border-color:var(--border2);color:var(--gold);}
+
+/* controls */
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:1rem;}
+.sep{flex:1;}
+.turn-pill{font-size:12px;color:var(--amber2);border:.5px solid var(--amber-dim);background:var(--amber-dim);border-radius:20px;padding:3px 12px;font-family:'Cinzel',serif;letter-spacing:.06em;}
+
+/* save bar */
+.save-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:.6rem .9rem;background:var(--bg3);border:.5px solid var(--border);border-radius:var(--rl);margin-bottom:1rem;}
+.save-bar-label{font-size:10px;letter-spacing:.1em;color:var(--text3);text-transform:uppercase;font-family:'Cinzel',serif;}
+.save-status{font-size:12px;color:var(--green);font-style:italic;}
+
+/* form */
+.form-wrap{background:var(--bg3);border:.5px solid var(--border2);border-radius:var(--rl);padding:1.1rem;margin-bottom:1.1rem;animation:fadeIn .15s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+.form-title{font-family:'Cinzel',serif;font-size:12px;color:var(--gold);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.9rem;}
+.fg{display:grid;gap:8px;margin-bottom:8px;}
+.fg-6{grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr;}
+.fg-2{grid-template-columns:1fr 2fr;}
+.fl{font-size:10px;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:3px;}
+.fi{width:100%;background:var(--bg2);border:.5px solid var(--border);border-radius:var(--r);padding:6px 10px;color:var(--text);font-family:'Crimson Pro',serif;font-size:14px;outline:none;transition:border-color .15s;}
+.fi:focus{border-color:var(--gold);}
+.fi::placeholder{color:var(--text3);}
+.form-actions{display:flex;gap:8px;justify-content:flex-end;}
+
+/* enemy grid */
+.enemy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:11px;margin-bottom:1.5rem;}
+.card{background:var(--bg2);border:1.5px solid var(--border);border-radius:var(--rl);padding:.9rem;position:relative;transition:border-color .2s,box-shadow .2s;animation:fadeIn .2s ease;}
+.card:hover{filter:brightness(1.04);}
+.card.active{box-shadow:0 0 0 2px var(--amber2) !important;}
+.card.defeated{opacity:.35;}
+.card.defeated::after{content:'CAÍDO';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-10deg);font-family:'Cinzel',serif;font-size:13px;letter-spacing:.2em;color:var(--red);border:1.5px solid var(--red);padding:3px 12px;border-radius:3px;pointer-events:none;background:rgba(14,12,10,.75);}
+.card-head{display:flex;align-items:center;gap:6px;margin-bottom:9px;}
+.init-badge{font-family:'Cinzel',serif;font-size:11px;color:var(--gold);border:.5px solid var(--border2);background:var(--gold-dim);border-radius:4px;padding:2px 6px;cursor:pointer;min-width:26px;text-align:center;transition:background .15s;}
+.init-badge:hover{background:rgba(200,169,110,.26);}
+.ename{flex:1;background:transparent;border:none;color:var(--text);font-family:'Cinzel',serif;font-size:12px;letter-spacing:.04em;outline:none;border-bottom:1px solid transparent;transition:border-color .15s;min-width:0;}
+.ename:focus{border-bottom-color:var(--border2);}
+.etype{font-size:11px;color:var(--text3);font-style:italic;margin-bottom:7px;}
+.del-btn{background:transparent;border:none;cursor:pointer;color:var(--text3);font-size:13px;padding:2px 4px;border-radius:3px;transition:color .15s;line-height:1;}
+.del-btn:hover{color:var(--red);}
+
+/* stats */
+.stat-block{margin-bottom:8px;}
+.stat-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px;}
+.sname{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);}
+.sval{font-family:'Cinzel',serif;font-size:13px;}
+.smax{font-size:11px;color:var(--text3);}
+.bar-track{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-bottom:5px;}
+.bar-fill{height:100%;border-radius:2px;transition:width .3s ease;}
+.adj-row{display:flex;gap:3px;}
+.adj-input{flex:1;background:var(--bg3);border:.5px solid var(--border);border-radius:var(--r);padding:4px 5px;color:var(--text);font-family:'Crimson Pro',serif;font-size:13px;text-align:center;outline:none;transition:border-color .15s;min-width:0;}
+.adj-input:focus{border-color:var(--border2);}
+.adj-btn{background:transparent;border:.5px solid var(--border);border-radius:var(--r);padding:4px 7px;font-size:10px;cursor:pointer;font-family:'Cinzel',serif;letter-spacing:.04em;transition:all .15s;color:var(--text2);white-space:nowrap;}
+.adj-btn:hover{border-color:var(--border2);}
+.adj-btn.heal{color:var(--green);} .adj-btn.heal:hover{background:var(--green-dim);border-color:var(--green);}
+.adj-btn.dmg{color:var(--red2);}  .adj-btn.dmg:hover{background:var(--red-dim);border-color:var(--red2);}
+.adj-btn.fu{color:var(--blue2);}  .adj-btn.fu:hover{background:var(--blue-dim);border-color:var(--blue2);}
+.adj-btn.iu{color:var(--purple2);}.adj-btn.iu:hover{background:var(--purple-dim);border-color:var(--purple2);}
+
+/* faction colors */
+.faction-row{display:flex;align-items:center;gap:6px;margin-top:7px;flex-wrap:wrap;}
+.faction-label{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);font-family:'Cinzel',serif;white-space:nowrap;}
+.faction-swatches{display:flex;gap:4px;flex-wrap:wrap;}
+.fswatch{width:16px;height:16px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform .12s,border-color .12s;flex-shrink:0;}
+.fswatch:hover{transform:scale(1.2);}
+.fswatch.selected{border-color:#fff;transform:scale(1.15);}
+.fswatch.clear{background:transparent;border:1.5px dashed var(--border2);position:relative;}
+.fswatch.clear::after{content:'×';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:11px;color:var(--text3);line-height:1;}
+.faction-name-input{background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text2);font-family:'Crimson Pro',serif;font-size:12px;font-style:italic;outline:none;min-width:0;flex:1;padding:1px 3px;transition:border-color .15s;}
+.faction-name-input:focus{border-bottom-color:var(--border2);color:var(--text);}
+.faction-name-input::placeholder{color:var(--text3);}
+
+/* statuses */
+.status-wrap{display:flex;flex-wrap:wrap;gap:3px;margin-top:7px;}
+.spill{font-size:10px;letter-spacing:.06em;padding:2px 7px;border-radius:20px;cursor:pointer;border:.5px solid var(--border);color:var(--text3);background:transparent;transition:all .15s;font-family:'Cinzel',serif;}
+.spill:hover{border-color:var(--border2);color:var(--text2);}
+.spill.on{border-color:currentColor;}
+.add-sp{font-size:10px;padding:2px 7px;border-radius:20px;cursor:pointer;border:.5px dashed var(--border);background:transparent;color:var(--text3);transition:all .15s;font-family:'Crimson Pro',serif;}
+.add-sp:hover{border-color:var(--border2);color:var(--text2);}
+
+/* notes */
+.notes-ta{width:100%;background:transparent;border:.5px solid transparent;border-radius:var(--r);padding:4px 6px;color:var(--text2);font-family:'Crimson Pro',serif;font-size:13px;font-style:italic;resize:vertical;min-height:38px;outline:none;margin-top:5px;transition:border-color .15s,background .15s;line-height:1.4;}
+.notes-ta:focus{border-color:var(--border);color:var(--text);background:var(--bg3);}
+.notes-ta::placeholder{color:var(--text3);}
+
+/* empty */
+.empty{text-align:center;padding:2.5rem 1rem;border:.5px dashed var(--border);border-radius:var(--rl);color:var(--text3);font-style:italic;font-size:14px;margin-bottom:1.5rem;}
+.empty strong{display:block;font-family:'Cinzel',serif;font-size:12px;letter-spacing:.1em;color:var(--text3);margin-bottom:5px;font-style:normal;}
+
+/* log */
+.log-wrap{background:var(--bg2);border:.5px solid var(--border);border-radius:var(--rl);padding:.7rem .9rem;}
+.log-scroll{max-height:100px;overflow-y:auto;}
+.log-scroll::-webkit-scrollbar{width:3px;}
+.log-scroll::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+.log-line{font-size:12px;color:var(--text3);padding:2px 0;border-bottom:.5px solid rgba(255,255,255,.04);line-height:1.35;}
+.log-line:last-child{border-bottom:none;}
+.log-line.l-dmg{color:#e07070;}.log-line.l-heal{color:#5aaa70;}
+.log-line.l-round{color:var(--amber2);font-family:'Cinzel',serif;font-size:11px;letter-spacing:.06em;}
+.log-line.l-info{color:var(--text2);}
+
+/* encounters */
+.enc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:1.5rem;}
+.enc-card{background:var(--bg2);border:.5px solid var(--border);border-radius:var(--rl);padding:.9rem;transition:border-color .2s;}
+.enc-card:hover{border-color:var(--border2);}
+.enc-name{font-family:'Cinzel',serif;font-size:13px;color:var(--gold2);letter-spacing:.06em;margin-bottom:4px;}
+.enc-meta{font-size:12px;color:var(--text3);font-style:italic;margin-bottom:9px;}
+.enc-enemy-row{font-size:12px;color:var(--text2);padding:2px 0;border-bottom:.5px solid var(--border);}
+.enc-enemy-row:last-child{border-bottom:none;}
+.enc-enemies{margin-bottom:9px;}
+.enc-actions{display:flex;gap:6px;flex-wrap:wrap;}
+
+.section-label{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:7px;font-family:'Cinzel',serif;}
+
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;z-index:100;}
+.modal{background:var(--bg3);border:.5px solid var(--border2);border-radius:var(--rl);padding:1.4rem;min-width:320px;max-width:92vw;animation:fadeIn .15s ease;}
+.modal-title{font-family:'Cinzel',serif;font-size:13px;color:var(--gold);letter-spacing:.1em;text-transform:uppercase;margin-bottom:1rem;}
+.modal-ta{width:100%;background:var(--bg2);border:.5px solid var(--border);border-radius:var(--r);padding:8px;color:var(--text);font-family:monospace;font-size:12px;height:150px;resize:vertical;outline:none;margin-bottom:11px;}
+.modal-ta:focus{border-color:var(--gold);}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;}
+
+/* enc-form enemy row */
+.enc-row{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr auto;gap:6px;margin-bottom:6px;align-items:end;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="app-title">Cosmere Combat Tracker<small>Cosmere RPG — Rastreador de combate</small></div>
+    <div class="round-block">
+      <span class="round-label">Ronda</span>
+      <button class="icon-btn" onclick="chgRound(-1)">−</button>
+      <span class="round-num" id="roundNum">1</span>
+      <button class="icon-btn" onclick="chgRound(1)">+</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" id="tab-combat" onclick="switchTab('combat')">Combate activo</button>
+    <button class="tab" id="tab-enc" onclick="switchTab('enc')">Encuentros guardados</button>
+    <button class="tab" id="tab-players" onclick="switchTab('players')">Personajes</button>
+  </div>
+
+  <!-- COMBATE -->
+  <div id="panel-combat">
+    <div class="save-bar">
+      <span class="save-bar-label">Auto-guardado</span>
+      <span class="save-status" id="saveStatus">–</span>
+      <div class="sep"></div>
+      <button class="btn ghost" onclick="saveNow()">Guardar</button>
+      <button class="btn accent" onclick="publishToFirebase()" id="publishBtn">⬆ Publicar para jugadores</button>
+      <span id="publishStatus" style="font-size:12px;color:#5aaa70;font-style:italic;"></span>
+      <button class="btn ghost" onclick="exportJSON()">Exportar JSON</button>
+      <button class="btn ghost" onclick="openImport()">Importar JSON</button>
+    </div>
+    <div class="controls">
+      <button class="btn" onclick="toggleAddForm()">+ Agregar enemigos</button>
+      <button class="btn ghost" onclick="nextTurn()">Siguiente turno →</button>
+      <div class="sep"></div>
+      <span class="turn-pill" id="turnPill" style="display:none">Turno: <span id="turnName">—</span></span>
+      <button class="btn danger" onclick="resetCombat()">Reiniciar</button>
+    </div>
+
+    <div class="form-wrap" id="addForm" style="display:none">
+      <div class="form-title">Agregar combatientes</div>
+      <div class="fg fg-6">
+        <div><div class="fl">Nombre base</div><input class="fi" id="fName" placeholder="Ej: Soldado Alethi" /></div>
+        <div><div class="fl">Cantidad</div><input class="fi" id="fQty" type="number" value="1" min="1" max="20" /></div>
+        <div><div class="fl">Vida máx</div><input class="fi" id="fVida" type="number" placeholder="20" /></div>
+        <div><div class="fl">Focus máx</div><input class="fi" id="fFocus" type="number" placeholder="10" /></div>
+        <div><div class="fl">Investidura</div><input class="fi" id="fInv" type="number" placeholder="0" /></div>
+        <div><div class="fl">Iniciativa</div><input class="fi" id="fInit" type="number" placeholder="0" /></div>
+      </div>
+      <div class="fg fg-2">
+        <div><div class="fl">Tipo / rol</div><input class="fi" id="fType" placeholder="Ej: Portador de esquirla" /></div>
+        <div><div class="fl">Notas</div><input class="fi" id="fNotes" placeholder="Habilidades, debilidades..." /></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn ghost" onclick="toggleAddForm()">Cancelar</button>
+        <button class="btn" onclick="addEnemies()">Agregar al combate</button>
+      </div>
+    </div>
+
+    <div id="enemyGrid" class="enemy-grid"></div>
+    <div id="emptyState" class="empty"><strong>El campo de batalla está vacío</strong>Agregá enemigos arriba, o cargá un encuentro desde "Encuentros guardados".</div>
+    <div class="section-label" style="margin-top:1.4rem">Registro de combate</div>
+    <div class="log-wrap"><div class="log-scroll" id="combatLog"></div></div>
+  </div>
+
+  <!-- ENCUENTROS -->
+  <div id="panel-enc" style="display:none">
+    <div class="controls">
+      <button class="btn" onclick="toggleSaveEncForm()">+ Guardar combate actual como encuentro</button>
+      <button class="btn ghost" onclick="toggleNewEncForm()">+ Crear encuentro desde cero</button>
+    </div>
+
+    <div class="form-wrap" id="saveEncForm" style="display:none">
+      <div class="form-title">Guardar combate actual como encuentro</div>
+      <div class="fg fg-2" style="margin-bottom:10px;">
+        <div><div class="fl">Nombre del encuentro</div><input class="fi" id="encSaveName" placeholder="Ej: Emboscada en el camino" /></div>
+        <div><div class="fl">Descripción</div><input class="fi" id="encSaveDesc" placeholder="Notas generales..." /></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn ghost" onclick="toggleSaveEncForm()">Cancelar</button>
+        <button class="btn accent" onclick="saveCurrentAsEnc()">Guardar</button>
+      </div>
+    </div>
+
+    <div class="form-wrap" id="newEncForm" style="display:none">
+      <div class="form-title">Nuevo encuentro desde cero</div>
+      <div class="fg fg-2" style="margin-bottom:10px;">
+        <div><div class="fl">Nombre</div><input class="fi" id="encNewName" placeholder="Ej: La Guarida del Skybreaker" /></div>
+        <div><div class="fl">Descripción</div><input class="fi" id="encNewDesc" placeholder="Descripción..." /></div>
+      </div>
+      <div style="margin-bottom:4px;">
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr auto;gap:6px;margin-bottom:4px;">
+          <div class="fl">Nombre</div><div class="fl">Cant.</div><div class="fl">Vida</div><div class="fl">Focus</div><div class="fl">Investidura</div><div class="fl">Iniciativa</div><div></div>
+        </div>
+        <div id="encNewEnemies"></div>
+      </div>
+      <button class="btn ghost" style="margin-bottom:10px;" onclick="addEncRow()">+ Agregar tipo de enemigo</button>
+      <div class="form-actions">
+        <button class="btn ghost" onclick="toggleNewEncForm()">Cancelar</button>
+        <button class="btn accent" onclick="saveNewEnc()">Guardar encuentro</button>
+      </div>
+    </div>
+
+    <div id="encGrid" class="enc-grid"></div>
+    <div id="encEmpty" class="empty"><strong>Sin encuentros guardados</strong>Guardá el combate actual o creá uno desde cero.</div>
+  </div>
+
+  <!-- PLAYERS TAB -->
+  <div id="panel-players" style="display:none">
+
+    <!-- PJ roster (templates) -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem;flex-wrap:wrap;gap:8px;">
+      <div class="section-label" style="margin-bottom:0">Lista de personajes</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn ghost" onclick="exportRoster()">↓ Exportar party</button>
+        <button class="btn ghost" onclick="document.getElementById('rosterImportInput').click()">↑ Importar party</button>
+        <input type="file" id="rosterImportInput" accept=".json" style="display:none" onchange="importRoster(this)" />
+        <button class="btn" onclick="toggleAddPJForm()">+ Agregar PJ</button>
+      </div>
+    </div>
+
+    <div class="form-wrap" id="addPJForm" style="display:none">
+      <div class="form-title">Nuevo personaje jugador</div>
+      <div class="fg" style="grid-template-columns:2fr 1fr 1fr 1fr;">
+        <div><div class="fl">Nombre</div><input class="fi" id="pjName" placeholder="Ej: Kaladin" /></div>
+        <div><div class="fl">Vida máx</div><input class="fi" id="pjVida" type="number" placeholder="20" /></div>
+        <div><div class="fl">Focus máx</div><input class="fi" id="pjFocus" type="number" placeholder="10" /></div>
+        <div><div class="fl">Investidura</div><input class="fi" id="pjInv" type="number" placeholder="0" /></div>
+      </div>
+      <div class="form-actions">
+        <button class="btn ghost" onclick="toggleAddPJForm()">Cancelar</button>
+        <button class="btn" onclick="addPJ()">Agregar</button>
+      </div>
+    </div>
+
+    <div id="pjRosterGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:1.5rem;"></div>
+    <div id="pjRosterEmpty" class="empty" style="margin-bottom:1.5rem"><strong>Sin personajes</strong>Agregá los PJs de tu campaña arriba.</div>
+
+    <!-- Active players (live stats) -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem;flex-wrap:wrap;gap:8px;">
+      <div class="section-label" style="margin-bottom:0">Jugadores activos</div>
+      <button class="btn danger" onclick="dmKickAll()">Echar a todos</button>
+    </div>
+    <div id="dmPlayersGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:1.5rem;"></div>
+    <div id="dmPlayersEmpty" class="empty"><strong>Ningún jugador conectado</strong>Los jugadores seleccionan su PJ desde la vista de jugadores.</div>
+  </div>
+
+</div>
+
+<div class="modal-bg" id="importModal" style="display:none" onclick="if(event.target===this)closeImport()">
+  <div class="modal">
+    <div class="modal-title">Importar estado</div>
+    <textarea class="modal-ta" id="importTA" placeholder="Pegá el JSON exportado aquí..."></textarea>
+    <div class="modal-actions">
+      <button class="btn ghost" onclick="closeImport()">Cancelar</button>
+      <button class="btn" onclick="doImport()">Importar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SK = 'cosmere_v3';
+const FACTIONS = [
+  {name:'Alezi',     color:'#3a7abf', glow:'rgba(58,122,191,.28)'},
+  {name:'Veden',     color:'#8b3abf', glow:'rgba(139,58,191,.28)'},
+  {name:'Thaylen',   color:'#bf7a3a', glow:'rgba(191,122,58,.28)'},
+  {name:'Parshendi', color:'#bf3a5a', glow:'rgba(191,58,90,.28)'},
+  {name:'Shin',      color:'#3abf8b', glow:'rgba(58,191,139,.28)'},
+  {name:'Rosharan',  color:'#7abf3a', glow:'rgba(122,191,58,.28)'},
+  {name:'Autonomia', color:'#bf3abf', glow:'rgba(191,58,191,.28)'},
+  {name:'Odio',      color:'#bf4a20', glow:'rgba(191,74,32,.35)'},
+  {name:'Hoid',      color:'#c8a96e', glow:'rgba(200,169,110,.28)'},
+];
+// positive: green tones / negative: red-amber tones
+const SD = [
+  // Positivos
+  {l:'Determined',  c:'#5aaa70',b:'rgba(90,170,112,.2)', pos:true},
+  {l:'Enhanced',    c:'#6aaae8',b:'rgba(106,170,232,.2)',pos:true},
+  {l:'Empowered',   c:'#e8c840',b:'rgba(232,200,64,.2)', pos:true},
+  {l:'Focus',       c:'#aa8aec',b:'rgba(170,138,236,.2)',pos:true},
+  // Negativos
+  {l:'Restrained',  c:'#e07070',b:'rgba(224,112,112,.2)',pos:false},
+  {l:'Surprised',   c:'#e8a840',b:'rgba(232,168,64,.2)', pos:false},
+  {l:'Stunned',     c:'#c87830',b:'rgba(200,120,48,.2)', pos:false},
+  {l:'Slowed',      c:'#a09070',b:'rgba(160,144,112,.2)',pos:false},
+  {l:'Disoriented', c:'#e07070',b:'rgba(224,112,112,.2)',pos:false},
+  {l:'Prone',       c:'#c84040',b:'rgba(200,64,64,.2)',  pos:false},
+  {l:'Exhausted',   c:'#bf4a20',b:'rgba(191,74,32,.2)',  pos:false, stack:true},
+  {l:'Unconscious', c:'#804040',b:'rgba(128,64,64,.2)',  pos:false},
+  {l:'Immobilized', c:'#aa8aec',b:'rgba(170,138,236,.2)',pos:false},
+  {l:'Afflicted',   c:'#5aaa70',b:'rgba(90,170,112,.2)', pos:false},
+];
+
+let S = {enemies:[],round:1,turnIndex:-1,log:[],idCounter:0,encounters:[]};
+let encRowId = 0;
+
+function load(){try{const r=localStorage.getItem(SK);if(r)S=JSON.parse(r);}catch(e){}}
+function persist(){try{localStorage.setItem(SK,JSON.stringify(S));}catch(e){}}
+let st=null;
+function queueSave(){clearTimeout(st);st=setTimeout(()=>{persist();stamp();},700);}
+function saveNow(){persist();stamp();}
+function stamp(){const t=new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});document.getElementById('saveStatus').textContent='Guardado '+t;}
+
+function switchTab(t){
+  document.getElementById('panel-combat').style.display=t==='combat'?'':'none';
+  document.getElementById('panel-enc').style.display=t==='enc'?'':'none';
+  document.getElementById('panel-players').style.display=t==='players'?'':'none';
+  document.getElementById('tab-combat').classList.toggle('active',t==='combat');
+  document.getElementById('tab-enc').classList.toggle('active',t==='enc');
+  document.getElementById('tab-players').classList.toggle('active',t==='players');
+  if(t==='enc')renderEnc();
+  if(t==='players'){renderPJRoster();renderDMPlayers();}
+}
+
+function chgRound(d){S.round=Math.max(1,S.round+d);if(d>0)addLog('— Ronda '+S.round+' —','round');queueSave();render();}
+
+function toggleAddForm(){const f=document.getElementById('addForm');f.style.display=f.style.display==='none'?'block':'none';if(f.style.display==='block')document.getElementById('fName').focus();}
+function toggleSaveEncForm(){const f=document.getElementById('saveEncForm');f.style.display=f.style.display==='none'?'block':'none';}
+function toggleNewEncForm(){
+  const f=document.getElementById('newEncForm');
+  f.style.display=f.style.display==='none'?'block':'none';
+  if(f.style.display==='block'){document.getElementById('encNewEnemies').innerHTML='';addEncRow();}
+}
+
+function addEnemies(){
+  const base=document.getElementById('fName').value.trim()||'Enemigo';
+  const qty=Math.max(1,parseInt(document.getElementById('fQty').value)||1);
+  const vida=parseInt(document.getElementById('fVida').value)||20;
+  const focus=parseInt(document.getElementById('fFocus').value)||10;
+  const inv=parseInt(document.getElementById('fInv').value)||0;
+  const init=parseInt(document.getElementById('fInit').value)||0;
+  const type=document.getElementById('fType').value.trim();
+  const notes=document.getElementById('fNotes').value.trim();
+  for(let i=1;i<=qty;i++){
+    const name=qty===1?base:base+' '+i;
+    S.enemies.push({id:++S.idCounter,name,type,vida,vidaMax:vida,focus,focusMax:focus,inv,invMax:inv,init,notes,statuses:[],defeated:false,factionColor:'',factionGlow:'',factionName:''});
+  }
+  S.enemies.sort((a,b)=>b.init-a.init);
+  ['fName','fVida','fFocus','fInv','fInit','fType','fNotes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('fQty').value='1';
+  toggleAddForm();
+  addLog((qty>1?qty+'x ':'')+base+(qty>1?' entraron':' entró')+' al combate','info');
+  queueSave();render();
+}
+
+function removeEnemy(id){const e=S.enemies.find(x=>x.id===id);S.enemies=S.enemies.filter(x=>x.id!==id);if(e)addLog(e.name+' eliminado','info');queueSave();render();}
+function updateField(id,field,val){const e=S.enemies.find(x=>x.id===id);if(!e)return;if(field==='init'){e.init=parseInt(val)||0;S.enemies.sort((a,b)=>b.init-a.init);render();}else e[field]=val;queueSave();}
+function editInit(id,cur){const v=prompt('Nueva iniciativa:',cur);if(v!==null)updateField(id,'init',v);}
+
+function adjustStat(id,stat,delta){
+  const e=S.enemies.find(x=>x.id===id);if(!e)return;
+  e[stat]=Math.max(0,Math.min(e[stat+'Max'],e[stat]+delta));
+  if(stat==='vida'&&e.vida===0){e.defeated=true;addLog(e.name+' ha caído','dmg');}
+  if(stat==='vida'&&e.vida>0){e.defeated=false;}
+  queueSave();render();
+}
+function applyInput(id,stat,sign){
+  const inp=document.getElementById('inp-'+id+'-'+stat);
+  const val=Math.max(1, parseInt(inp.value)||1);
+  adjustStat(id,stat,sign*val);
+  const e=S.enemies.find(x=>x.id===id);if(!e)return;
+  const lbs={vida:'Vida',focus:'Focus',inv:'Investidura'};
+  addLog(e.name+': '+(sign>0?'+':'-')+val+' '+lbs[stat]+' → '+e[stat]+'/'+e[stat+'Max'],sign>0?'heal':(stat==='vida'?'dmg':'info'));
+  queueSave();render();
+  silentPublish();
+}
+
+function toggleStatus(id,label){
+  const e=S.enemies.find(x=>x.id===id);if(!e)return;
+  const s=SD.find(d=>d.l===label);
+  if(s&&s.stack){
+    // stackable: always add another copy
+    e.statuses.push(label);
+    addLog(e.name+': +['+label+'] (x'+e.statuses.filter(x=>x===label).length+')','info');
+  } else {
+    const i=e.statuses.indexOf(label);
+    if(i>=0){e.statuses.splice(i,1);addLog(e.name+': quitado ['+label+']','info');}
+    else{e.statuses.push(label);addLog(e.name+': aplicado ['+label+']','info');}
+  }
+  queueSave();render();
+  silentPublish();
+}
+function addCustomStatus(id){
+  const l=prompt('Estado personalizado:');if(!l||!l.trim())return;
+  const e=S.enemies.find(x=>x.id===id);if(!e||e.statuses.includes(l.trim()))return;
+  e.statuses.push(l.trim());queueSave();render();
+}
+
+function setFaction(id, color, glow){
+  const e=S.enemies.find(x=>x.id===id);if(!e)return;
+  if(e.factionColor===color){e.factionColor='';e.factionGlow='';}
+  else{e.factionColor=color;e.factionGlow=glow;}
+  queueSave();render();
+}
+function setFactionName(id,val){
+  const e=S.enemies.find(x=>x.id===id);if(!e)return;
+  e.factionName=val;queueSave();
+}
+
+function nextTurn(){
+  const alive=S.enemies.filter(e=>!e.defeated);if(!alive.length)return;
+  S.turnIndex=(S.turnIndex+1)%alive.length;
+  if(S.turnIndex===0)chgRound(1);
+  addLog('Turno de '+alive[S.turnIndex].name,'info');
+  queueSave();render();
+}
+
+function resetCombat(){
+  if(!confirm('¿Reiniciar el combate?'))return;
+  S.enemies=[];S.round=1;S.turnIndex=-1;S.log=[];
+  queueSave();render();
+}
+
+function addLog(msg,type){
+  S.log.unshift({msg,type,round:S.round,time:new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})});
+  if(S.log.length>60)S.log.pop();
+}
+
+function exportJSON(){
+  const b=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='cosmere-r'+S.round+'.json';a.click();
+}
+function openImport(){document.getElementById('importModal').style.display='flex';}
+function closeImport(){document.getElementById('importModal').style.display='none';}
+function doImport(){
+  try{
+    const p=JSON.parse(document.getElementById('importTA').value);
+    if(!p.enemies)throw 0;
+    S=p;closeImport();addLog('Estado importado','info');saveNow();render();
+  }catch(e){alert('JSON inválido.');}
+}
+
+// ---- ENCOUNTERS ----
+function saveCurrentAsEnc(){
+  const name=document.getElementById('encSaveName').value.trim();
+  if(!name){alert('Poné un nombre.');return;}
+  const desc=document.getElementById('encSaveDesc').value.trim();
+  const tmpl=S.enemies.map(e=>({name:e.name,type:e.type,vidaMax:e.vidaMax,focusMax:e.focusMax,invMax:e.invMax,init:e.init,notes:e.notes}));
+  S.encounters.push({id:++S.idCounter,name,desc,enemies:tmpl,createdAt:new Date().toLocaleDateString('es-AR')});
+  document.getElementById('encSaveName').value='';
+  document.getElementById('encSaveDesc').value='';
+  toggleSaveEncForm();
+  queueSave();renderEnc();
+}
+
+function addEncRow(){
+  const id=++encRowId;
+  const d=document.createElement('div');
+  d.className='enc-row';d.id='er-'+id;
+  d.innerHTML=`
+    <input class="fi" id="er-n-${id}" placeholder="Ej: Sangre Nocturna" />
+    <input class="fi" id="er-q-${id}" type="number" value="1" min="1" max="20" />
+    <input class="fi" id="er-v-${id}" type="number" placeholder="20" />
+    <input class="fi" id="er-f-${id}" type="number" placeholder="10" />
+    <input class="fi" id="er-i-${id}" type="number" placeholder="0" />
+    <input class="fi" id="er-in-${id}" type="number" placeholder="0" />
+    <button class="del-btn" style="font-size:16px;padding:4px 6px;" onclick="document.getElementById('er-${id}').remove()">✕</button>`;
+  document.getElementById('encNewEnemies').appendChild(d);
+}
+
+function saveNewEnc(){
+  const name=document.getElementById('encNewName').value.trim();
+  if(!name){alert('Poné un nombre.');return;}
+  const desc=document.getElementById('encNewDesc').value.trim();
+  const rows=[...document.querySelectorAll('[id^="er-"]')].filter(el=>el.tagName==='DIV');
+  const enemies=[];
+  rows.forEach(row=>{
+    const id=row.id.replace('er-','');
+    const ename=(document.getElementById('er-n-'+id)?.value.trim())||'Enemigo';
+    const qty=Math.max(1,parseInt(document.getElementById('er-q-'+id)?.value)||1);
+    const vida=parseInt(document.getElementById('er-v-'+id)?.value)||20;
+    const focus=parseInt(document.getElementById('er-f-'+id)?.value)||10;
+    const inv=parseInt(document.getElementById('er-i-'+id)?.value)||0;
+    const init=parseInt(document.getElementById('er-in-'+id)?.value)||0;
+    for(let i=1;i<=qty;i++)
+      enemies.push({name:qty===1?ename:ename+' '+i,type:'',vidaMax:vida,focusMax:focus,invMax:inv,init,notes:''});
+  });
+  if(!enemies.length){alert('Agregá al menos un enemigo.');return;}
+  S.encounters.push({id:++S.idCounter,name,desc,enemies,createdAt:new Date().toLocaleDateString('es-AR')});
+  document.getElementById('encNewName').value='';
+  document.getElementById('encNewDesc').value='';
+  document.getElementById('encNewEnemies').innerHTML='';
+  toggleNewEncForm();
+  queueSave();renderEnc();
+}
+
+function loadEncounter(encId){
+  const enc=S.encounters.find(e=>e.id===encId);if(!enc)return;
+  if(S.enemies.length>0&&!confirm('¿Cargar "'+enc.name+'"? Se reemplazará el combate actual.'))return;
+  S.enemies=enc.enemies.map(t=>({id:++S.idCounter,name:t.name,type:t.type||'',notes:t.notes||'',vida:t.vidaMax,vidaMax:t.vidaMax,focus:t.focusMax,focusMax:t.focusMax,inv:t.invMax,invMax:t.invMax,init:t.init,statuses:[],defeated:false,factionColor:t.factionColor||'',factionGlow:t.factionGlow||'',factionName:t.factionName||''}));
+  S.enemies.sort((a,b)=>b.init-a.init);
+  S.round=1;S.turnIndex=-1;S.log=[];
+  addLog('Encuentro "'+enc.name+'" cargado ('+S.enemies.length+' combatientes)','info');
+  queueSave();switchTab('combat');render();
+}
+function deleteEnc(id){
+  const enc=S.encounters.find(e=>e.id===id);if(!enc)return;
+  if(!confirm('¿Eliminar "'+enc.name+'"?'))return;
+  S.encounters=S.encounters.filter(e=>e.id!==id);queueSave();renderEnc();
+}
+function duplicateEnc(id){
+  const enc=S.encounters.find(e=>e.id===id);if(!enc)return;
+  S.encounters.push({...JSON.parse(JSON.stringify(enc)),id:++S.idCounter,name:enc.name+' (copia)',createdAt:new Date().toLocaleDateString('es-AR')});
+  queueSave();renderEnc();
+}
+
+// ---- RENDER ----
+function bColor(pct,type){
+  if(type==='vida')return pct>50?'#c84040':pct>25?'#c87830':'#e05050';
+  if(type==='focus')return '#4a8ac8';
+  return '#8a6acc';
+}
+function rBar(curr,max,type){
+  const pct=max>0?Math.round((curr/max)*100):0;
+  return '<div class="bar-track"><div class="bar-fill" style="width:'+pct+'%;background:'+bColor(pct,type)+'"></div></div>';
+}
+
+function render(){
+  document.getElementById('roundNum').textContent=S.round;
+  const alive=S.enemies.filter(e=>!e.defeated);
+  const aid=S.turnIndex>=0&&alive.length?(alive[S.turnIndex%alive.length]?.id??-1):-1;
+  const pill=document.getElementById('turnPill');
+  if(aid>=0){const c=S.enemies.find(e=>e.id===aid);pill.style.display='';document.getElementById('turnName').textContent=c?c.name:'—';}
+  else pill.style.display='none';
+  const grid=document.getElementById('enemyGrid');
+  document.getElementById('emptyState').style.display=S.enemies.length?'none':'block';
+  grid.innerHTML=S.enemies.map(e=>{
+    const isA=e.id===aid;
+    const st=SD.map(s=>{const on=e.statuses.includes(s.l);return '<button class="spill'+(on?' on':'')+'" style="'+(on?'background:'+s.b+';color:'+s.c+';border-color:'+s.c:'')+'" onclick="toggleStatus('+e.id+',\''+s.l+'\')">'+s.l+'</button>';}).join('')
+      +e.statuses.filter(s=>!SD.find(d=>d.l===s)).map(s=>'<button class="spill on" style="background:rgba(200,169,110,.18);color:var(--gold);border-color:var(--gold)" onclick="toggleStatus('+e.id+',\''+s+'\')">'+s+'</button>').join('')
+      +'<button class="add-sp" onclick="addCustomStatus('+e.id+')">+ estado</button>';
+    const inv=e.invMax>0?`<div class="stat-block"><div class="stat-head"><span class="sname">Investidura</span><span><span class="sval" style="color:#aa8aec">${e.inv}</span> <span class="smax">/ ${e.invMax}</span></span></div>${rBar(e.inv,e.invMax,'inv')}<div class="adj-row"><input class="adj-input" id="inp-${e.id}-inv" type="number" placeholder="val" min="1" /><button class="adj-btn heal" onclick="applyInput(${e.id},'inv',1)">+I</button><button class="adj-btn iu" onclick="applyInput(${e.id},'inv',-1)">−I</button></div></div>`:'';
+    const fBorder=e.factionColor?`border-color:${e.factionColor};box-shadow:0 0 0 1px ${e.factionGlow},inset 0 0 16px ${e.factionGlow};`:'';
+    const swatches=FACTIONS.map(f=>`<span class="fswatch${e.factionColor===f.color?' selected':''}" style="background:${f.color}" title="${f.name}" onclick="setFaction(${e.id},'${f.color}','${f.glow}')"></span>`).join('')+`<span class="fswatch clear" title="Sin facción" onclick="setFaction(${e.id},'','')"></span>`;
+    return `<div class="card${e.defeated?' defeated':''}${isA?' active':''}" style="${fBorder}">
+      <div class="card-head">
+        <span class="init-badge" onclick="editInit(${e.id},${e.init})">${e.init}</span>
+        <input class="ename" value="${e.name.replace(/"/g,'&quot;')}" onblur="updateField(${e.id},'name',this.value)" onkeydown="if(event.key==='Enter')this.blur()" />
+        <button class="del-btn" onclick="removeEnemy(${e.id})">✕</button>
+      </div>
+      ${e.type?'<div class="etype">'+e.type+'</div>':''}
+      <div class="stat-block"><div class="stat-head"><span class="sname">Vida</span><span><span class="sval" style="color:#e05050">${e.vida}</span> <span class="smax">/ ${e.vidaMax}</span></span></div>${rBar(e.vida,e.vidaMax,'vida')}<div class="adj-row"><input class="adj-input" id="inp-${e.id}-vida" type="number" placeholder="val" min="1" /><button class="adj-btn heal" onclick="applyInput(${e.id},'vida',1)">+HP</button><button class="adj-btn dmg" onclick="applyInput(${e.id},'vida',-1)">−HP</button></div></div>
+      <div class="stat-block"><div class="stat-head"><span class="sname">Focus</span><span><span class="sval" style="color:#6aaae8">${e.focus}</span> <span class="smax">/ ${e.focusMax}</span></span></div>${rBar(e.focus,e.focusMax,'focus')}<div class="adj-row"><input class="adj-input" id="inp-${e.id}-focus" type="number" placeholder="val" min="1" /><button class="adj-btn heal" onclick="applyInput(${e.id},'focus',1)">+F</button><button class="adj-btn fu" onclick="applyInput(${e.id},'focus',-1)">−F</button></div></div>
+      ${inv}
+      <div class="faction-row">
+        <span class="faction-label">Facción</span>
+        <div class="faction-swatches">${swatches}</div>
+        <input class="faction-name-input" placeholder="nombre de facción..." value="${e.factionName||''}" onblur="setFactionName(${e.id},this.value)" onkeydown="if(event.key==='Enter')this.blur()" />
+      </div>
+      <div class="status-wrap" style="display:block">${st}</div>
+      <textarea class="notes-ta" placeholder="Notas, condiciones..." onblur="updateField(${e.id},'notes',this.value)">${e.notes||''}</textarea>
+    </div>`;
+  }).join('');
+  document.getElementById('combatLog').innerHTML=S.log.map(l=>'<div class="log-line l-'+l.type+'">[R'+l.round+'] '+l.time+' — '+l.msg+'</div>').join('');
+}
+
+function renderEnc(){
+  const grid=document.getElementById('encGrid');
+  document.getElementById('encEmpty').style.display=S.encounters.length?'none':'block';
+  grid.innerHTML=S.encounters.map(enc=>{
+    const preview=enc.enemies.slice(0,5).map(e=>'<div class="enc-enemy-row">'+e.name+' <span style="color:var(--text3)">V:'+e.vidaMax+' F:'+e.focusMax+(e.invMax?' I:'+e.invMax:'')+'</span></div>').join('')
+      +(enc.enemies.length>5?'<div class="enc-enemy-row" style="color:var(--text3)">+ '+(enc.enemies.length-5)+' más...</div>':'');
+    return `<div class="enc-card">
+      <div class="enc-name">${enc.name}</div>
+      <div class="enc-meta">${enc.enemies.length} combatientes${enc.desc?' · '+enc.desc:''}${enc.createdAt?' · '+enc.createdAt:''}</div>
+      <div class="enc-enemies">${preview}</div>
+      <div class="enc-actions">
+        <button class="btn sm accent" onclick="loadEncounter(${enc.id})">Cargar</button>
+        <button class="btn sm ghost" onclick="duplicateEnc(${enc.id})">Duplicar</button>
+        <button class="btn sm danger" onclick="deleteEnc(${enc.id})">Eliminar</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+
+function silentPublish(){
+  if(typeof window._fbPush==='function') window._fbPush(S);
+}
+function publishToFirebase(){
+  if(typeof window._fbPush !== 'function'){
+    document.getElementById('publishStatus').textContent = 'Conectando...';
+    setTimeout(publishToFirebase, 1500);
+    return;
+  }
+  window._fbPush(S);
+  const el = document.getElementById('publishStatus');
+  const t = new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+  el.textContent = 'Publicado ' + t;
+  setTimeout(()=>{ el.textContent=''; }, 4000);
+}
+
+
+// ── DM Players ─────────────────────────────────────────
+var playersData = {};
+var pjRoster   = {};
+
+// listener moved to initFirebase
+//fbr('players').on('value', function(snap){
+
+
+// ── Firebase DB helper ──
+var _fbQueue = []; // pending writes before Firebase is ready
+function fbr(path){
+  if(window._fbDb) return window._fbDb.ref(path);
+  // return a proxy that queues operations
+  return {
+    set:function(data){ _fbQueue.push(function(db){db.ref(path).set(data);}); },
+    update:function(data){ _fbQueue.push(function(db){db.ref(path).update(data);}); },
+    remove:function(){ _fbQueue.push(function(db){db.ref(path).remove();}); },
+    on:function(){}
+  };
+}
+function _flushFbQueue(){
+  if(!window._fbDb) return;
+  while(_fbQueue.length){ _fbQueue.shift()(window._fbDb); }
+}
+
+// ── PJ Roster ──
+var playersData = {};
+var pjRoster = {};
+
+function toggleAddPJForm(){
+  var f=document.getElementById('addPJForm');
+  f.style.display=f.style.display==='none'?'block':'none';
+  if(f.style.display==='block') document.getElementById('pjName').focus();
+}
+
+function addPJ(){
+  var name=document.getElementById('pjName').value.trim();
+  if(!name){alert('Poné un nombre.');return;}
+  var vida=parseInt(document.getElementById('pjVida').value)||20;
+  var focus=parseInt(document.getElementById('pjFocus').value)||10;
+  var inv=parseInt(document.getElementById('pjInv').value)||0;
+  var tmpl={name:name,vidaMax:vida,focusMax:focus,invMax:inv};
+  var pdata={name:name,vida:vida,vidaMax:vida,focus:focus,focusMax:focus,inv:inv,invMax:inv,statuses:[]};
+  pjRoster[name]=tmpl; playersData[name]=pdata;
+  fbr('roster/'+name).set(tmpl);
+  fbr('players/'+name).set(pdata);
+  ['pjName','pjVida','pjFocus','pjInv'].forEach(function(id){document.getElementById(id).value='';});
+  toggleAddPJForm();
+  renderPJRoster(); renderDMPlayers();
+}
+
+function deletePJ(name){
+  if(!confirm('¿Eliminar a '+name+'?'))return;
+  delete pjRoster[name]; delete playersData[name];
+  fbr('roster/'+name).remove();
+  fbr('players/'+name).remove();
+  renderPJRoster(); renderDMPlayers();
+}
+
+function exportRoster(){
+  var names = Object.keys(pjRoster);
+  if(!names.length){ alert('No hay personajes en la lista.'); return; }
+  var data = { party: names.map(function(n){ return pjRoster[n]; }), exportedAt: new Date().toLocaleDateString('es-AR') };
+  var blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'cosmere-party.json';
+  a.click();
+}
+
+function importRoster(input){
+  var file = input.files[0]; if(!file) return;
+  var reader = new FileReader();
+  reader.onload = function(e){
+    try {
+      var data = JSON.parse(e.target.result);
+      var pjs = data.party || data; // support both {party:[...]} and plain array
+      if(!Array.isArray(pjs)) throw new Error('Formato inválido');
+      if(!confirm('¿Importar '+pjs.length+' personajes? Esto reemplazará la lista actual.')) return;
+      // Clear current roster from Firebase
+      fbr('roster').remove();
+      fbr('players').remove();
+      pjRoster = {}; playersData = {};
+      // Add each PJ
+      pjs.forEach(function(pj){
+        if(!pj.name) return;
+        var tmpl = {name:pj.name, vidaMax:pj.vidaMax||20, focusMax:pj.focusMax||10, invMax:pj.invMax||0};
+        var pdata = {name:pj.name, vida:pj.vidaMax||20, vidaMax:pj.vidaMax||20, focus:pj.focusMax||10, focusMax:pj.focusMax||10, inv:pj.invMax||0, invMax:pj.invMax||0, statuses:[]};
+        pjRoster[pj.name] = tmpl;
+        playersData[pj.name] = pdata;
+        fbr('roster/'+pj.name).set(tmpl);
+        fbr('players/'+pj.name).set(pdata);
+      });
+      renderPJRoster(); renderDMPlayers();
+      alert('Party importada: '+pjs.length+' personajes cargados.');
+    } catch(err) {
+      alert('Error al importar: '+err.message);
+    }
+    input.value = ''; // reset so same file can be re-imported
+  };
+  reader.readAsText(file);
+}
+
+function renderPJRoster(){
+  var grid=document.getElementById('pjRosterGrid');
+  var empty=document.getElementById('pjRosterEmpty');
+  var names=Object.keys(pjRoster);
+  empty.style.display=names.length?'none':'block';
+  if(!names.length){grid.innerHTML='';return;}
+  var html='';
+  names.forEach(function(name){
+    var r=pjRoster[name];
+    var active=!!playersData[name];
+    html+='<div class="card" style="animation:none'+(active?';border-color:#5aaa70':'')+'" data-name="'+name.replace(/"/g,'&quot;')+'">'
+      +'<div class="card-head">'
+      +'<span class="ename" style="font-size:13px">'+name+'</span>'
+      +'<div style="display:flex;align-items:center;gap:6px">'
+      +(active?'<span style="font-size:10px;color:#5aaa70;font-family:Cinzel,serif">ACTIVO</span>':'')
+      +'<button class="del-btn" onclick="deletePJ(this.closest(\'[data-name]\').dataset.name)">✕</button>'
+      +'</div></div>'
+      +'<div style="font-size:12px;color:var(--text3);line-height:1.8">'
+      +'Vida: '+r.vidaMax+' · Focus: '+r.focusMax+(r.invMax?' · Investidura: '+r.invMax:'')
+      +'</div></div>';
+  });
+  grid.innerHTML=html;
+}
+
+// ── Active players ──
+function dmAdjustStat(el, stat, sign){
+  var name=el.closest('[data-name]').dataset.name;
+  var p=playersData[name]; if(!p)return;
+  var inp=el.closest('.adj-row').querySelector('.adj-input');
+  var val=Math.max(1,parseInt(inp?inp.value:1)||1);
+  var nv=Math.max(0,Math.min(p[stat+'Max'],p[stat]+sign*val));
+  var upd={}; upd[stat]=nv;
+  fbr('players/'+name).update(upd);
+}
+
+function dmToggleStatus(el, label){
+  var name=el.closest('[data-name]').dataset.name;
+  var p=playersData[name]; if(!p)return;
+  var s=(p.statuses||[]).slice();
+  if(label==='Exhausted'){s.push('Exhausted');}
+  else{var i=s.indexOf(label);if(i>=0)s.splice(i,1);else s.push(label);}
+  fbr('players/'+name).update({statuses:s});
+}
+
+function dmKickAll(){
+  if(!confirm('¿Echar a TODOS los jugadores activos?'))return;
+  fbr('players').remove();
+}
+
+var DM_POS=['Determined','Enhanced','Empowered','Focus'];
+var DM_NEG=['Restrained','Surprised','Stunned','Slowed','Disoriented','Prone','Exhausted','Unconscious','Immobilized','Afflicted'];
+var DM_SC={Determined:'#5aaa70',Enhanced:'#6aaae8',Empowered:'#e8c840',Focus:'#aa8aec',
+  Restrained:'#e07070',Surprised:'#e8a840',Stunned:'#c87830',Slowed:'#a09070',
+  Disoriented:'#e07070',Prone:'#c84040',Exhausted:'#bf4a20',
+  Unconscious:'#804040',Immobilized:'#aa8aec',Afflicted:'#5aaa70'};
+
+function renderDMPlayers(){
+  var grid=document.getElementById('dmPlayersGrid');
+  var empty=document.getElementById('dmPlayersEmpty');
+  var names=Object.keys(playersData);
+  empty.style.display=names.length?'none':'block';
+  if(!names.length){grid.innerHTML='';return;}
+  var html='';
+  names.forEach(function(name){
+    var p=playersData[name];
+    var safeName=name.replace(/"/g,'&quot;');
+    var vPct=p.vidaMax>0?Math.round((p.vida/p.vidaMax)*100):0;
+    var fPct=p.focusMax>0?Math.round((p.focus/p.focusMax)*100):0;
+    var iPct=p.invMax>0?Math.round((p.inv/p.invMax)*100):0;
+    var statusHTML='<div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:3px">';
+    DM_POS.forEach(function(s){
+      var cnt=(p.statuses||[]).filter(function(x){return x===s;}).length;
+      var on=cnt>0; var col=DM_SC[s]||'#a09070';
+      var lbl=s==='Exhausted'&&cnt>1?s+' x'+cnt:s;
+      statusHTML+='<button class="spill'+(on?' on':'')+'" style="'+(on?'background:'+col+'22;color:'+col+';border-color:'+col:'')+'" data-status="'+s+'" onclick="dmToggleStatus(this,this.dataset.status)">'+lbl+'</button>';
+    });
+    statusHTML+='</div><div style="display:flex;flex-wrap:wrap;gap:3px">';
+    DM_NEG.forEach(function(s){
+      var cnt=(p.statuses||[]).filter(function(x){return x===s;}).length;
+      var on=cnt>0; var col=DM_SC[s]||'#a09070';
+      var lbl=s==='Exhausted'&&cnt>1?s+' x'+cnt:s;
+      statusHTML+='<button class="spill'+(on?' on':'')+'" style="'+(on?'background:'+col+'22;color:'+col+';border-color:'+col:'')+'" data-status="'+s+'" onclick="dmToggleStatus(this,this.dataset.status)">'+lbl+'</button>';
+    });
+    statusHTML+='</div>';
+    html+='<div class="card" style="animation:none" data-name="'+safeName+'">'
+      +'<div class="card-head"><span class="ename" style="font-size:13px">'+name+'</span></div>'
+      +'<div class="stat-block"><div class="stat-head"><span class="sname">Vida</span><span><span class="sval" style="color:#e05050">'+p.vida+'</span><span class="smax"> / '+p.vidaMax+'</span></span></div>'
+      +rBar(p.vida,p.vidaMax,'vida')
+      +'<div class="adj-row"><input class="adj-input" type="number" placeholder="1" min="1"/>'
+      +'<button class="adj-btn heal" onclick="dmAdjustStat(this,\'vida\',1)">+HP</button>'
+      +'<button class="adj-btn dmg" onclick="dmAdjustStat(this,\'vida\',-1)">−HP</button></div></div>'
+      +'<div class="stat-block"><div class="stat-head"><span class="sname">Focus</span><span><span class="sval" style="color:#6aaae8">'+p.focus+'</span><span class="smax"> / '+p.focusMax+'</span></span></div>'
+      +rBar(p.focus,p.focusMax,'focus')
+      +'<div class="adj-row"><input class="adj-input" type="number" placeholder="1" min="1"/>'
+      +'<button class="adj-btn heal" onclick="dmAdjustStat(this,\'focus\',1)">+F</button>'
+      +'<button class="adj-btn fu" onclick="dmAdjustStat(this,\'focus\',-1)">−F</button></div></div>'
+      +(p.invMax>0?'<div class="stat-block"><div class="stat-head"><span class="sname">Investidura</span><span><span class="sval" style="color:#aa8aec">'+p.inv+'</span><span class="smax"> / '+p.invMax+'</span></span></div>'
+      +rBar(p.inv,p.invMax,'inv')
+      +'<div class="adj-row"><input class="adj-input" type="number" placeholder="1" min="1"/>'
+      +'<button class="adj-btn heal" onclick="dmAdjustStat(this,\'inv\',1)">+I</button>'
+      +'<button class="adj-btn iu" onclick="dmAdjustStat(this,\'inv\',-1)">−I</button></div></div>':'')
+      +'<div class="status-wrap" style="display:block">'+statusHTML+'</div>'
+      +'</div>';
+  });
+  grid.innerHTML=html;
+  renderPJRoster();
+}
+
+// ── Firebase init ──
+// Called by the inline script in <head> once Firebase SDKs are loaded
+window._initFirebaseDB = function(db){
+  window._fbDb = db;
+  window._fbPush = function(state){
+    var payload={round:state.round,enemies:state.enemies.map(function(e){
+      return {id:e.id,name:e.name,type:e.type||'',vida:e.vida,vidaMax:e.vidaMax,
+        focus:e.focus,focusMax:e.focusMax,inv:e.inv,invMax:e.invMax,
+        statuses:e.statuses||[],defeated:e.defeated||false,
+        factionColor:e.factionColor||'',factionName:e.factionName||''};
+    })};
+    db.ref('combat').set(payload);
+  };
+  db.ref('players').on('value',function(snap){
+    playersData=snap.val()||{};
+    if(document.getElementById('tab-players').classList.contains('active')){renderPJRoster();renderDMPlayers();}
+  });
+  db.ref('roster').on('value',function(snap){
+    pjRoster=snap.val()||{};
+    if(document.getElementById('tab-players').classList.contains('active')) renderPJRoster();
+  });
+  var el=document.getElementById('publishStatus');
+  if(el) el.textContent='';
+};
+</script>
+</body>
+</html>
